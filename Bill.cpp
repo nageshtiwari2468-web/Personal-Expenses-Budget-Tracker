@@ -97,7 +97,7 @@ int main()
                 cout << "Invalid choice! Please select an option from 1 to 5.\n";//[cite: 2]
                 break;
         }
-    } while (choice != 5);
-
+    }
+     while (choice != 5);
     return 0;
 }
