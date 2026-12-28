@@ -2,49 +2,88 @@
 #include <limits>
 #include <string>
 #include <vector>
+
 using namespace std;
-// Placeholder struct (Module 2 mein ise expand kiya jayega)
-struct Transaction
- {
+
+// Module 2: Transaction structure
+struct Transaction {
     string date;
     string type;
     string category;
     double amount;
     string note;
 };
-// Placeholder functions (Aage ke modules mein l0gic use hoga )
-void loadFromFile(vector<Transaction>& transactions, double& monthlyBudget) 
-{
-    // Module 4: Load data from .csv 
+
+// Module 4: Load data from .csv (Placeholder)
+void loadFromFile(vector<Transaction>& transactions, double& monthlyBudget) {
     monthlyBudget = 3000.0; // Default budget
 }
-void addTransaction(vector<Transaction>& transactions) 
-{
-    // Module 2: Add Income 
-    cout << "[Module 2] Add Transaction selected.\n";
+
+// Module 2: Add Income / Expense
+void addTransaction(vector<Transaction>& transactions) {
+    Transaction t;
+    cout << "\n--- ADD NEW TRANSACTION ---\n";
+    cout << "Enter the date of your transaction (DD-MM-YYYY): ";
+    cin >> t.date;
+
+    cout << "Enter transaction type (income/expense): ";
+    cin >> t.type;
+
+    cout << "Enter the category for the selected type: ";
+    cin >> t.category;
+
+    cout << "Enter transaction amount: ";
+    while (!(cin >> t.amount)) {
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "Invalid amount! Please enter a valid number: ";
+    }
+
+    // Clear remaining newline before using getline
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    cout << "Please enter the note: ";
+    getline(cin, t.note);
+
+    transactions.push_back(t);
+    cout << "TRANSACTION ADDED SUCCESSFULLY!\n";
 }
-void viewTransactions(const vector<Transaction>& transactions)
- {
-    // Module 2: View All Transactions
-    cout << "[Module 2] View Transactions selected (" << transactions.size() << " records).\n";
+
+// Module 2: View All Transactions
+void viewTransactions(const vector<Transaction>& transactions) {
+    cout << "\n--- VIEW ALL TRANSACTIONS ---\n";
+    if (transactions.empty()) {
+        cout << "NO TRANSACTIONS FOUND!\n";
+        return;
+    }
+
+    for (size_t i = 0; i < transactions.size(); i++) {
+        cout << "\nTransaction " << i + 1 << ":\n";
+        cout << "Date: " << transactions[i].date << "\n";
+        cout << "Type: " << transactions[i].type << "\n";
+        cout << "Category: " << transactions[i].category << "\n";
+        cout << "Amount: " << transactions[i].amount << "\n";
+        cout << "Note: " << transactions[i].note << "\n";
+    }
 }
-void manageBudgetAndSavings(const vector<Transaction>& transactions, double& monthlyBudget)
- {
-    // Module 3: Budget & Savings Management
-    cout << "[Module 3] Budget & Savings selected (Current Budget: " << monthlyBudget << ").\n";
+
+// Module 3: Budget & Savings Management (Placeholder)
+void manageBudgetAndSavings(const vector<Transaction>& transactions, double& monthlyBudget) {
+    cout << "[Module 3] Budget & Savings selected (Current Budget: "
+         << monthlyBudget << ", Records: " << transactions.size() << ").\n";
 }
-void showReports(const vector<Transaction>& transactions) 
-{
-    // Module 4: Category-wise Summary & Reports
-    cout << "[Module 4] Reports selected.\n";
+
+// Module 4: Category-wise Summary & Reports (Placeholder)
+void showReports(const vector<Transaction>& transactions) {
+    cout << "[Module 4] Reports selected (" << transactions.size() << " records).\n";
 }
-void saveToFile(const vector<Transaction>& transactions, double monthlyBudget)
- {
-    // Module 4: Save records to .csv
-    cout << "[Module 4] Saving data and exiting...\n";
+
+// Module 4: Save records to .csv (Placeholder)
+void saveToFile(const vector<Transaction>& transactions, double monthlyBudget) {
+    cout << "[Module 4] Saving " << transactions.size()
+         << " records (Budget: " << monthlyBudget << ") and exiting...\n";
 }
-void displayMainMenu()
- {
+
+void displayMainMenu() {
     cout << "\n============================================\n";
     cout << "   PERSONAL EXPENSE & BUDGET TRACKER MENU   \n";
     cout << "============================================\n";
@@ -56,27 +95,28 @@ void displayMainMenu()
     cout << "--------------------------------------------\n";
     cout << "Enter your choice (1-5): ";
 }
-int main()
- {
-    vector<Transaction> transactions;//[cite: 3, 6]
-    double monthlyBudget = 0.0;//[cite: 2]
-    // Program start hote hi purana data load karein[cite: 2, 3]
+
+int main() {
+    vector<Transaction> transactions;
+    double monthlyBudget = 0.0;
+
+    // Program start hote hi purana data load karein
     loadFromFile(transactions, monthlyBudget);
+
     int choice = 0;
     do {
         displayMainMenu();
-        if (!(cin >> choice)) 
-        {
-            // Agar user number ke bajaye text/symbol daale toh infinite loop rokein[cite: 2]
+        if (!(cin >> choice)) {
             cin.clear();
             cin.ignore(numeric_limits<streamsize>::max(), '\n');
-            cout << "Invalid input! Please enter a number between 1 and 5.\n";//[cite: 2]
+            cout << "Invalid input! Please enter a number between 1 and 5.\n";
             continue;
         }
+
         // Extra characters on the same line clear karein
         cin.ignore(numeric_limits<streamsize>::max(), '\n');
-        switch (choice) 
-        {
+
+        switch (choice) {
             case 1:
                 addTransaction(transactions);
                 break;
@@ -94,10 +134,10 @@ int main()
                 cout << "Exited cleanly. Goodbye!\n";
                 break;
             default:
-                cout << "Invalid choice! Please select an option from 1 to 5.\n";//[cite: 2]
+                cout << "Invalid choice! Please select an option from 1 to 5.\n";
                 break;
         }
-    }
-     while (choice != 5);
+    } while (choice != 5);
+
     return 0;
 }
