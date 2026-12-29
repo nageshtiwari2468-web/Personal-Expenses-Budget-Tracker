@@ -1,8 +1,15 @@
+#include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <limits>
+#include <map>
+#include <sstream>
 #include <string>
 #include <vector>
 using namespace std;
+const string TRANSACTIONS_FILE = "expenses.csv";
+const string BUDGET_FILE = "budget.txt";
+const string REPORT_FILE = "expense_report.txt";
 // Module 2: Transaction structure
 struct Transaction
 {
@@ -39,10 +46,122 @@ void calculateTotalsFromTransactions(const vector<Transaction>& transactions, do
             totalExpense += transactions[i].amount;
     }
 }
-// Module 4: Load data from .csv (Placeholder)
+// CSV helper: escape commas/quotes in text fields
+string escapeCSV(const string& field)
+{
+    bool needsQuotes = (field.find(',') != string::npos || field.find('"') != string::npos || field.find('\n') != string::npos);
+    if (!needsQuotes)
+        return field;
+
+    string escaped = "\"";
+    for (char ch : field)
+    {
+        if (ch == '"')
+            escaped += "\"\"";
+        else
+            escaped += ch;
+    }
+    escaped += "\"";
+    return escaped;
+}
+// CSV helper: parse a single CSV line into columns
+vector<string> parseCSVLine(const string& line)
+{
+    vector<string> fields;
+    string current;
+    bool inQuotes = false;
+
+    for (size_t i = 0; i < line.size(); i++)
+    {
+        char ch = line[i];
+        if (ch == '"')
+        {
+            if (inQuotes && i + 1 < line.size() && line[i + 1] == '"')
+            {
+                current += '"';
+                i++;
+            }
+            else
+            {
+                inQuotes = !inQuotes;
+            }
+        }
+        else if (ch == ',' && !inQuotes)
+        {
+            fields.push_back(current);
+            current.clear();
+        }
+        else
+        {
+            current += ch;
+        }
+    }
+    fields.push_back(current);
+    return fields;
+}
+// Module 4: Load data from .csv and budget file
 void loadFromFile(vector<Transaction>& transactions, double& monthlyBudget)
 {
+    transactions.clear();
     monthlyBudget = 3000.0; // Default budget
+    ifstream budgetIn(BUDGET_FILE);
+    if (budgetIn.is_open())
+    {
+        double savedBudget = 0.0;
+        if (budgetIn >> savedBudget && savedBudget > 0.0)
+        {
+            monthlyBudget = savedBudget;
+        }
+        budgetIn.close();
+    }
+    ifstream fileIn(TRANSACTIONS_FILE);
+    if (!fileIn.is_open())
+    {
+        cout << "[Info] No existing '" << TRANSACTIONS_FILE << "' found. Starting fresh (Default Budget: "
+             << monthlyBudget << ").\n";
+        return;
+    }
+    string line;
+    bool isFirstLine = true;
+    int loadedCount = 0;
+    while (getline(fileIn, line))
+    {
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        if (line.empty())
+            continue;
+        // Skip header row if present
+        if (isFirstLine)
+        {
+            isFirstLine = false;
+            if (line.rfind("date,", 0) == 0 || line.rfind("Date,", 0) == 0)
+                continue;
+        }
+        vector<string> cols = parseCSVLine(line);
+        if (cols.size() < 4)
+            continue;
+        Transaction t;
+        t.date = cols[0];
+        t.type = cols[1];
+        t.category = cols[2];
+        try
+        {
+            t.amount = stod(cols[3]);
+        }
+        catch (...)
+        {
+            continue;
+        }
+        t.note = (cols.size() >= 5) ? cols[4] : "";
+        if (t.amount > 0.0 && (t.type == "income" || t.type == "Income" || t.type == "expense" || t.type == "Expense"))
+        {
+            transactions.push_back(t);
+            loadedCount++;
+        }
+    }
+    fileIn.close();
+    cout << "[File] Loaded " << loadedCount << " records from '" << TRANSACTIONS_FILE
+         << "' | Monthly Budget: " << monthlyBudget << "\n";
 }
 // Module 2: Add Income / Expense
 void addTransaction(vector<Transaction>& transactions)
@@ -69,7 +188,6 @@ void addTransaction(vector<Transaction>& transactions)
     }
     cout << "Please enter the note: ";
     getline(cin, t.note);
-
     transactions.push_back(t);
     cout << "TRANSACTION ADDED SUCCESSFULLY!\n";
 }
@@ -224,21 +342,117 @@ void manageBudgetAndSavings(const vector<Transaction>& transactions, double& mon
         }
     } while (subChoice != 7);
 }
-// Module 4: Category-wise Summary & Reports (Placeholder)
-void showReports(const vector<Transaction>& transactions)
+// Helper to write report text to any output stream (cout or file)
+void writeReportContent(ostream& out, const vector<Transaction>& transactions, double monthlyBudget)
 {
     double totalIncome = 0.0, totalExpense = 0.0;
     calculateTotalsFromTransactions(transactions, totalIncome, totalExpense);
-    cout << "\n--- REPORTS & FILE STATUS ---\n";
-    cout << "Total Records: " << transactions.size() << "\n";
-    cout << "Total Income (from records): " << totalIncome << "\n";
-    cout << "Total Expense (from records): " << totalExpense << "\n";
+    double netBalance = totalIncome - totalExpense;
+
+    map<string, double> expenseByCategory;
+    map<string, double> incomeByCategory;
+    map<string, int> countByCategory;
+
+    for (const auto& t : transactions)
+    {
+        countByCategory[t.category]++;
+        if (t.type == "expense" || t.type == "Expense")
+            expenseByCategory[t.category] += t.amount;
+        else if (t.type == "income" || t.type == "Income")
+            incomeByCategory[t.category] += t.amount;
+    }
+    out << fixed << setprecision(2);
+    out << "\n============================================\n";
+    out << "         FINANCIAL SUMMARY REPORT           \n";
+    out << "============================================\n";
+    out << "Total Transactions : " << transactions.size() << "\n";
+    out << "Total Income       : " << totalIncome << "\n";
+    out << "Total Expense      : " << totalExpense << "\n";
+    out << "Net Balance        : " << netBalance << "\n";
+    out << "Monthly Budget     : " << monthlyBudget << "\n";
+    out << "Budget Remaining   : " << (monthlyBudget - totalExpense) << "\n";
+    out << "\n--- EXPENSE BREAKDOWN BY CATEGORY ---\n";
+    if (expenseByCategory.empty())
+    {
+        out << "No expense records available.\n";
+    }
+    else
+    {
+        out << left << setw(18) << "Category" << setw(10) << "Txns" << right << setw(14) << "Expense\n";
+        out << "------------------------------------------\n";
+        for (const auto& entry : expenseByCategory)
+        {
+            out << left << setw(18) << entry.first
+                << setw(10) << countByCategory[entry.first]
+                << right << setw(14) << entry.second << "\n";
+        }
+    }
+    out << "\n--- INCOME BREAKDOWN BY CATEGORY ---\n";
+    if (incomeByCategory.empty())
+    {
+        out << "No income records available.\n";
+    }
+    else
+    {
+        out << left << setw(18) << "Category" << setw(10) << "Txns" << right << setw(14) << "Income\n";
+        out << "------------------------------------------\n";
+        for (const auto& entry : incomeByCategory)
+        {
+            out << left << setw(18) << entry.first
+                << setw(10) << countByCategory[entry.first]
+                << right << setw(14) << entry.second << "\n";
+        }
+    }
+    out << "============================================\n";
 }
-// Module 4: Save records to .csv (Placeholder)
+// Module 4: Category-wise Summary & Reports
+void showReports(const vector<Transaction>& transactions, double monthlyBudget)
+{
+    writeReportContent(cout, transactions, monthlyBudget);
+    cout << "\nWould you like to export this report to '" << REPORT_FILE << "'? (y/n): ";
+    char ch = 'n';
+    cin >> ch;
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    if (ch == 'y' || ch == 'Y')
+    {
+        ofstream reportOut(REPORT_FILE);
+        if (!reportOut.is_open())
+        {
+            cout << "[Error] Could not create '" << REPORT_FILE << "'.\n";
+            return;
+        }
+        writeReportContent(reportOut, transactions, monthlyBudget);
+        reportOut.close();
+        cout << "[Success] Report saved to '" << REPORT_FILE << "'.\n";
+    }
+}
+// Module 4: Save records to .csv and budget file
 void saveToFile(const vector<Transaction>& transactions, double monthlyBudget)
 {
-    cout << "[Module 4] Saving " << transactions.size()
-         << " records (Budget: " << monthlyBudget << ") and exiting...\n";
+    ofstream fileOut(TRANSACTIONS_FILE);
+    if (!fileOut.is_open())
+    {
+        cout << "[Error] Failed to open '" << TRANSACTIONS_FILE << "' for writing!\n";
+        return;
+    }
+    fileOut << "date,type,category,amount,note\n";
+    for (const auto& t : transactions)
+    {
+        fileOut << escapeCSV(t.date) << ","
+                << escapeCSV(t.type) << ","
+                << escapeCSV(t.category) << ","
+                << fixed << setprecision(2) << t.amount << ","
+                << escapeCSV(t.note) << "\n";
+    }
+    fileOut.close();
+    ofstream budgetOut(BUDGET_FILE);
+    if (budgetOut.is_open())
+    {
+        budgetOut << fixed << setprecision(2) << monthlyBudget << "\n";
+        budgetOut.close();
+    }
+    cout << "[File] Saved " << transactions.size() << " records to '" << TRANSACTIONS_FILE
+         << "' and budget (" << monthlyBudget << ") to '" << BUDGET_FILE << "'.\n";
 }
 void displayMainMenu()
 {
@@ -286,7 +500,7 @@ int main()
                 manageBudgetAndSavings(transactions, monthlyBudget, monthlyIncome, savingTarget);
                 break;
             case 4:
-                showReports(transactions);
+                showReports(transactions, monthlyBudget);
                 break;
             case 5:
                 saveToFile(transactions, monthlyBudget);
